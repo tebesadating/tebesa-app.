@@ -11,34 +11,30 @@ button:disabled{opacity:.5}
 </style>
 </head><body>
 <h2>Tebesa</h2>
-<p id="msg">Type the 4-digit code shown in the Tebesa app, then log in with Telegram.</p>
-<input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="0000">
+<p id="msg">Log in with Telegram to continue.</p>
 <!-- Your domain must be set with BotFather: /setdomain -->
 <script async src="https://telegram.org/js/telegram-widget.js?22"
   data-telegram-login="tebesadating_bot" data-size="large" data-userpic="false"
   data-request-access="write" data-onauth="onTelegramAuth(user)"></script>
-<button id="go" type="button" disabled style="margin-top:16px">Finish login</button>
 <script>
 const API='https://wisemrodjophhzcnkmst.supabase.co/functions/v1/tebesa-gateway';
 const KEY='sb_publishable_lfGEMbXwTAxXBTATVFnFxA_SItmRBs2';
 const token=new URLSearchParams(location.search).get('t')||'';
-const msg=document.getElementById('msg'), codeEl=document.getElementById('code'), go=document.getElementById('go');
+const msg=document.getElementById('msg');
+const codeOf=t=>String(parseInt(t.slice(0,8),16)%10000).padStart(4,'0');   // same formula as the server: nothing for the person to type
 let tgData='';
-function refresh(){ go.disabled=!(tgData && codeEl.value.length===4); }
-codeEl.addEventListener('input',function(){ codeEl.value=codeEl.value.replace(/\D/g,'').slice(0,4); refresh(); });
-function onTelegramAuth(user){ tgData=new URLSearchParams(user).toString(); msg.textContent='Telegram login received. Type the code from the app and tap Finish login.'; refresh(); }
-go.addEventListener('click',async function(){
-  go.disabled=true; msg.textContent='Checking...';
+function onTelegramAuth(user){ tgData=new URLSearchParams(user).toString(); finish(); }
+async function finish(){
+  msg.textContent='Logging you in…';
   try{
     if(!/^[a-f0-9]{48}$/.test(token)){ msg.textContent='This login link is not valid. Please try again from the Tebesa app.'; return; }
     const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY,'Authorization':'Bearer '+KEY},
-      body:JSON.stringify({action:'login_push',token:token,code:codeEl.value,data:tgData})});
+      body:JSON.stringify({action:'login_push',token:token,code:codeOf(token),data:tgData})});
     const j=await r.json().catch(function(){return {};});
     if(r.ok) msg.textContent='Logged in. Go back to the Tebesa app.';
-    else if(j.error==='bad_code'){ msg.textContent='Wrong code. Check the code in the Tebesa app.'; go.disabled=false; }
     else msg.textContent='Login failed or expired. Please try again from the app.';
-  }catch(e){ msg.textContent='Network error. Please try again.'; go.disabled=false; }
-});
+  }catch(e){ msg.textContent='Network error. Please try again.'; }
+}
 setTimeout(function(){
   if(!document.querySelector('iframe')){ msg.innerHTML='The Telegram button did not load.<br><br>Check:<br>1) BotFather /setdomain is <b>tebesadating.github.io</b><br>2) telegram.org opens on this network'; }
 },6000);
